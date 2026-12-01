@@ -3202,10 +3202,10 @@ At a minimum, the |proofData| object will contain the fields |hmacKey| and
             <li>
 Initialize |disclosureData| to the object returned when calling the algorithm in
 [[[#CreateDisclosureData]]], passing the |document|, |proofData|,
-|selectivePointers|, and any custom JSON-LD API options, such as a document
-loader. The |disclosureData| object will contain the following fields:
-|revealDocument|, |mandatoryIndexes|, |selectiveIndexes|, |verifierLabelMap|
-|mandatory|, and |nonMandatory|.
+|selectivePointers|, |cryptosuite| set to |proof|.|cryptosuite|, and any
+custom JSON-LD API options, such as a document loader. The |disclosureData|
+object will contain the following fields: |revealDocument|, |mandatoryIndexes|,
+|selectiveIndexes|, |verifierLabelMap|, |mandatory|, and |nonMandatory|.
             </li>
             <li>
 Initialize |newProof| to a shallow copy of |proof|.
@@ -3214,8 +3214,8 @@ Initialize |newProof| to a shallow copy of |proof|.
 Replace |proofValue| in |newProof| with the result of calling the approach-specific
 <em>SerializeDerived</em> algorithm. For example, for the SIC approach, use
 [[[#SerializeDerived-SIC]]], and for the SHoC approach, use
-[[[#SerializeDerived-SHoC]]]. In all cases, pass |proofData| and |disclosureData|
-as parameters.
+[[[#SerializeDerived-SHoC]]]. In all cases, pass |proofData|, |disclosureData|,
+and |cryptosuite| set to |proof|.|cryptosuite| as parameters.
             </li>
             <li>
 Set the value of the "proof" property in |revealDocument| to |newProof|.
@@ -3247,6 +3247,8 @@ Let |unsecuredDocument| be a copy of |document| with the `proof` value removed.
 Initialize the |proofData| object to the result returned by the approach-specific
 <em>ParseDerived</em> sub-algorithm. For example, for the SIC approach, use
 [[[#ParseDerived-SIC]]], and for the SHoC approach, use [[[#ParseDerived-SHoC]]].
+In all cases, pass |proofValue| set to |proof|.|proofValue| and |cryptosuite|
+set to |proof|.|cryptosuite| as parameters.
 At a minimum, the |proofData| object will contain the fields |labelMap| and
 |mandatoryIndexes|.
             </li>
@@ -3261,8 +3263,8 @@ The |verifyData| object will contain the following fields: |proofHash|,
 Initialize |verified| to the result of calling the approach-specific
 <em>VerifyDerived</em> algorithm. For example, for the SIC approach, use
 [[[#VerifyDerived-SIC]]], and for the SHoC approach, use
-[[[#VerifyDerived-SHoC]]]. In all cases, pass |proofData| and
-|verifyData| as parameters.
+[[[#VerifyDerived-SHoC]]]. In all cases, pass |proofData|, |verifyData|,
+and |cryptosuite| set to |proof|.|cryptosuite| as parameters.
             </li>
             <li>
 Return a [=verification result=] with [=struct/items=]:
@@ -3402,8 +3404,9 @@ Return |hashData| as <em>hash data</em>.
 The following algorithm creates data to be used to generate a derived proof. The
 inputs include a JSON-LD document (|document|), parsed base proof data
 (|proofData|), an array of JSON pointers to use to selectively disclose
-statements (|selectivePointers|), and any custom JSON-LD API options,
-such as a document loader). A single object, <em>disclosure data</em>, is
+statements (|selectivePointers|), a cryptosuite identifier (|cryptosuite|),
+and any custom JSON-LD API options, such as a document loader. A single
+object, <em>disclosure data</em>, is
 produced as output, which contains the "revealDocument", "mandatoryIndexes",
 "selectiveIndexes", "verifierLabelMap", "mandatory", and
 "nonMandatory" fields.
@@ -3701,14 +3704,15 @@ respectively.
           <h4>SerializeDerived-SIC</h4>
 
           <p>
-The following algorithm serializes a derived proof value. The required input is
-a |dislosureData| object containing the following fields:
+The following algorithm serializes a derived proof value. The required inputs
+are a |disclosureData| object containing the following fields:
 base signature (|baseSignature|), public key
 (|publicKey|), an array of signatures (|signatures|), a label
-map (|labelMap|), an array of selective indexes (|selectiveIndexes|), and an 
+map (|labelMap|), an array of selective indexes (|selectiveIndexes|), and an
 array of mandatory indexes
-(|mandatoryIndexes|). A single <em>derived proof</em> value, serialized
-as a byte string, is produced as output.
+(|mandatoryIndexes|); and a cryptosuite identifier (|cryptosuite|). A single
+<em>derived proof</em> value, serialized as a byte string, is produced as
+output.
           </p>
 
           <ol class="algorithm">
@@ -3760,7 +3764,8 @@ starting with "`u`" and ending with the base64url-no-pad-encoded value of
 
           <p>
 The following algorithm parses the components of the derived proof value.
-The required input is a derived proof value (|proofValue|).
+The required inputs are a derived proof value (|proofValue|) and a cryptosuite
+identifier (|cryptosuite|).
 A single <em>derived proof value</em> value object is produced as output, which
 contains a set to five elements, using the names "baseSignature", "publicKeyProofScoped",
 "signatures", "labelMap", and "mandatoryIndexes".
@@ -3813,7 +3818,8 @@ proof or a general SIC approach derived proof. This algorithm is called by a
 verifier of an ECDSA-SD-protected or SIC approach protected
 [=verifiable credential=]. The inputs include a JSON-LD document
 (|document|), derived proof data (|proofData|), verification data
-(|verifyData|), and any custom JSON-LD API options, such as a document loader.
+(|verifyData|), a cryptosuite identifier (|cryptosuite|), and any custom
+JSON-LD API options, such as a document loader.
 This algorithm returns a [=verification result=]:
           </p>
 
@@ -4431,7 +4437,8 @@ Return an object with properties set to the six elements, using the names
 The following algorithm serializes a SHoC approach derived proof value. It is
 called by the approach-specific <em>SerializeDerived</em> step of the
 <a href="#add-derived-proof">Add Derived Proof</a> algorithm, passing
-|proofData| and |disclosureData| as parameters. |signature| and |treeSize| come
+|proofData|, |disclosureData|, and a cryptosuite identifier (|cryptosuite|) as
+parameters. |signature| and |treeSize| come
 from |proofData|; |labelMap| is |disclosureData|'s |verifierLabelMap|;
 |mandatoryIndexes| is |disclosureData|'s |mandatoryIndexes|; |nonMandatory| is
 |disclosureData|'s full |nonMandatory| array. A single <em>derived proof</em>
@@ -4513,7 +4520,8 @@ were chosen to not conflict with values used by [[VC-DI-ECDSA]] and
 
           <p>
 The following algorithm parses the components of a SHoC approach derived proof
-value. The required input is a derived proof value (|proofValue|).
+value. The required inputs are a derived proof value (|proofValue|) and a
+cryptosuite identifier (|cryptosuite|).
 A single <em>proof data</em> object is produced as output, which
 contains a set of seven elements, using the names "signature", "treeSize",
 "leafIndexes", "salts", "subtreeProof", "labelMap", and "mandatoryIndexes".
@@ -4589,7 +4597,7 @@ The following algorithm attempts verification of an SHoC approach derived
 proof. This algorithm is called by a verifier of an SHoC approach protected
 [=verifiable credential=]. The inputs include a JSON-LD document
 (|document|), derived proof data (|proofData|), verification data
-(|verifyData|), and any
+(|verifyData|), a cryptosuite identifier (|cryptosuite|), and any
 custom JSON-LD API options, such as a document loader. This algorithm returns
 a [=verification result=]:
           </p>
@@ -4650,8 +4658,7 @@ Initialize |verified| to true.
             </li>
             <li>
 Initialize |verificationCheck| be the result of applying the verification
-algorithm of the appropriate signature algorithms as indicated by
-the "cryptosuite" property,
+algorithm of the signature algorithm appropriate to the |cryptosuite|,
 with |toVerify| as the data to be verified against the |signature|.
 If |verificationCheck| is
 `false`, set |verified| to false.
