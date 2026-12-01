@@ -3816,17 +3816,13 @@ elements, using the names "baseSignature", "publicKey", "signatures",
 The following algorithm attempts verification of an `ecdsa-sd-2023` derived
 proof or a general SIC approach derived proof. This algorithm is called by a
 verifier of an ECDSA-SD-protected or SIC approach protected
-[=verifiable credential=]. The inputs include a JSON-LD document
-(|document|), derived proof data (|proofData|), verification data
-(|verifyData|), a cryptosuite identifier (|cryptosuite|), and any custom
-JSON-LD API options, such as a document loader.
-This algorithm returns a [=verification result=]:
+[=verifiable credential=]. The inputs include derived proof data
+(|proofData|), verification data (|verifyData|), and a cryptosuite identifier
+(|cryptosuite|). This algorithm returns a boolean verification result
+(|verified|):
           </p>
 
           <ol class="algorithm">
-            <li>
-Let |unsecuredDocument| be a copy of |document| with the `proof` value removed.
-            </li>
             <li>
 Let |publicKeyBytes| be the result of retrieving the
 public key bytes associated with the
@@ -3879,16 +3875,7 @@ If |verificationCheck| is `false`, set |verified| to false.
               </ol>
             </li>
             <li>
-Return a [=verification result=] with [=struct/items=]:
-              <dl data-link-for="verification result">
-                <dt>[=verified=]</dt>
-                <dd>The value of |verified|</dd>
-                <dt>[=verifiedDocument=]</dt>
-                <dd>
-|unsecuredDocument| if |verified| is `true`, otherwise <a
-data-cite="INFRA#nulls">Null</a>
-                </dd>
-              </dl>
+Return |verified|.
             </li>
           </ol>
 
@@ -4595,17 +4582,13 @@ elements, using the names "signature", "treeSize", "leafIndexes", "salts",
           <p>
 The following algorithm attempts verification of an SHoC approach derived
 proof. This algorithm is called by a verifier of an SHoC approach protected
-[=verifiable credential=]. The inputs include a JSON-LD document
-(|document|), derived proof data (|proofData|), verification data
-(|verifyData|), a cryptosuite identifier (|cryptosuite|), and any
-custom JSON-LD API options, such as a document loader. This algorithm returns
-a [=verification result=]:
+[=verifiable credential=]. The inputs include derived proof data
+(|proofData|), verification data (|verifyData|), and a cryptosuite identifier
+(|cryptosuite|). This algorithm returns a boolean verification result
+(|verified|):
           </p>
 
           <ol class="algorithm">
-            <li>
-Let |unsecuredDocument| be a copy of |document| with the `proof` value removed.
-            </li>
             <li>
 Initialize |signature|, |treeSize|, |leafIndexes|, |salts|, |subtreeProof|, and
 |mandatoryIndexes| to the
@@ -4664,21 +4647,12 @@ If |verificationCheck| is
 `false`, set |verified| to false.
             </li>
             <li>
-Return a [=verification result=] with [=struct/items=]:
-              <dl data-link-for="verification result">
-                <dt>[=verified=]</dt>
-                <dd>The value of |verified|</dd>
-                <dt>[=verifiedDocument=]</dt>
-                <dd>
-|unsecuredDocument| if |verified| is `true`, otherwise <a
-data-cite="INFRA#nulls">Null</a>
-                </dd>
-              </dl>
+Return |verified|.
             </li>
           </ol>
 
           <p class="note">
-The positional pairing in step 5 relies on an order-stability property: the
+The positional pairing in step 4 relies on an order-stability property: the
 relative canonical order of the disclosed non-mandatory statements in the
 presented document MUST match their relative order at issuance, so that the
 statement at verifier position |i| is the statement the issuer hashed at
