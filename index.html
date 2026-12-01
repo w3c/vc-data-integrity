@@ -3264,7 +3264,7 @@ Initialize |verified| to the result of calling the approach-specific
 <em>VerifyDerived</em> algorithm. For example, for the SIC approach, use
 [[[#VerifyDerived-SIC]]], and for the SHoC approach, use
 [[[#VerifyDerived-SHoC]]]. In all cases, pass |proofData|, |verifyData|,
-and |cryptosuite| set to |proof|.|cryptosuite| as parameters.
+|proof|, and |cryptosuite| set to |proof|.|cryptosuite| as parameters.
             </li>
             <li>
 Return a [=verification result=] with [=struct/items=]:
@@ -3817,16 +3817,16 @@ The following algorithm attempts verification of an `ecdsa-sd-2023` derived
 proof or a general SIC approach derived proof. This algorithm is called by a
 verifier of an ECDSA-SD-protected or SIC approach protected
 [=verifiable credential=]. The inputs include derived proof data
-(|proofData|), verification data (|verifyData|), and a cryptosuite identifier
-(|cryptosuite|). This algorithm returns a boolean verification result
-(|verified|):
+(|proofData|), verification data (|verifyData|), a selective disclosure derived
+proof (|proof|), and a cryptosuite identifier (|cryptosuite|). This algorithm
+returns a boolean verification result (|verified|):
           </p>
 
           <ol class="algorithm">
             <li>
 Let |publicKeyBytes| be the result of retrieving the
 public key bytes associated with the
-|options|.|verificationMethod| value as described in the
+|proof|.|verificationMethod| value as described in the
 [[[CID]]] specification,
 <a data-cite="CID#retrieve-verification-method">
 Section: Retrieve Verification Method</a>.
@@ -4583,9 +4583,9 @@ elements, using the names "signature", "treeSize", "leafIndexes", "salts",
 The following algorithm attempts verification of an SHoC approach derived
 proof. This algorithm is called by a verifier of an SHoC approach protected
 [=verifiable credential=]. The inputs include derived proof data
-(|proofData|), verification data (|verifyData|), and a cryptosuite identifier
-(|cryptosuite|). This algorithm returns a boolean verification result
-(|verified|):
+(|proofData|), verification data (|verifyData|), a selective disclosure derived
+proof (|proof|), and a cryptosuite identifier (|cryptosuite|). This algorithm
+returns a boolean verification result (|verified|):
           </p>
 
           <ol class="algorithm">
@@ -4640,10 +4640,18 @@ to that of [[[#SerializeBase-SHoC]]].
 Initialize |verified| to true.
             </li>
             <li>
+Let |publicKeyBytes| be the result of retrieving the
+public key bytes associated with the
+|proof|.|verificationMethod| value as described in the
+[[[CID]]] specification,
+<a data-cite="CID#retrieve-verification-method">
+Section: Retrieve Verification Method</a>.
+            </li>
+            <li>
 Initialize |verificationCheck| be the result of applying the verification
 algorithm of the signature algorithm appropriate to the |cryptosuite|,
-with |toVerify| as the data to be verified against the |signature|.
-If |verificationCheck| is
+with |toVerify| as the data to be verified against the |signature| using the
+public key specified by |publicKeyBytes|. If |verificationCheck| is
 `false`, set |verified| to false.
             </li>
             <li>
