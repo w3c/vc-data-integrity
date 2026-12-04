@@ -2613,9 +2613,10 @@ proof encoding.
           <p>
 The following algorithm specifies how to create a [=data integrity proof=] given
 an <a>unsecured data document</a> and properly specified cryptosuite.
-The choice of cryptosuite sets the values of |canonScheme|,
-|hashName|, |sigFunc|, |verifyFunc|, and |proofEncoding|, which are used
-in the algorithm below. Additional required inputs are an
+The choice of cryptosuite sets the values of |cryptosuiteName|, |canonScheme|,
+|hashName|, |sigFunc|, |verifyFunc|, |proofEncoding|, and |injectContext|,
+which are used in the algorithm below. |injectContext| is a boolean that is
+`false` unless the cryptosuite specifies otherwise. Additional required inputs are an
 <a>unsecured data document</a> ([=map=] |unsecuredDocument|), and a set of proof
 options ([=map=] |options|). A [=data integrity proof=] ([=map=]), or an error,
 is produced as output.
@@ -2626,15 +2627,19 @@ is produced as output.
 Let |proof| be a clone of the proof options, |options|.
                 </li>
                 <li>
+        If |injectContext| is `true` and |unsecuredDocument|.|@context| is
+        present, set |proof|.|@context| to |unsecuredDocument|.|@context|.
+                </li>
+                <li>
         Let |proofConfig| be the result of running the algorithm in
         Section [[[#ProofConfigurationAlg]]] with
-        |options|, the |cypherSuiteName|, |canonScheme|, and |hashName|
-        passed as parameters.
+        |options|, |unsecuredDocument|, |cryptosuiteName|, |canonScheme|, and
+        |hashName| passed as parameters.
                 </li>
                 <li>
         Let |transformedData| be the result of running the algorithm in Section
-        [[[#TransformationAlg]]] with |unsecuredDocument|, |options|, the
-        |cypherSuiteName|, |canonScheme|, and |hashName| passed as parameters.
+        [[[#TransformationAlg]]] with |unsecuredDocument|, |options|,
+        |cryptosuiteName|, |canonScheme|, and |hashName| passed as parameters.
                 </li>
                 <li>
         Let |hashData| be the result of running the algorithm in Section
@@ -2692,27 +2697,42 @@ Let |proof| be a clone of the proof options, |options|.
                 <li>
         Set |cryptosuiteName| to |securedDocument|.|proof|.|cryptosuite|,
         which must be one of specified cryptosuites.
-        From the cryptosuite specification, set the values of |canonScheme|, |hashName|,
-        |verifyFunc|, and |proofEncode|.
+        From the cryptosuite specification, set the values of |canonScheme|,
+        |hashName|, |verifyFunc|, |proofEncoding|, and |hoistContext|.
+        |hoistContext| is a boolean that is `false` unless the cryptosuite
+        specifies otherwise.
                 </li>
                 <li>
         Let |proofBytes| be the
         <a data-cite="CID#multibase-0">Multibase decoded base64-url
-        value</a> in |securedDocument|.|proof|.|proofValue| if |proofEncode| is
+        value</a> in |securedDocument|.|proof|.|proofValue| if |proofEncoding| is
         `base64` otherwise let |proofBytes| be the
         <a data-cite="CID#multibase-0">Multibase decoded base58-btc
         value</a>.
                 </li>
                 <li>
+        If |hoistContext| is `true` and |proofOptions|.|@context| exists:
+                  <ol class="algorithm">
+                    <li>
+        Check that |securedDocument|.|@context| starts with all values
+        contained in |proofOptions|.|@context|, in the same order. Otherwise,
+        set |verified| to `false` and skip to the last step.
+                    </li>
+                    <li>
+        Set |unsecuredDocument|.|@context| equal to |proofOptions|.|@context|.
+                    </li>
+                  </ol>
+                </li>
+                <li>
         Let |transformedData| be the result of running the algorithm in Section
-        [[[#TransformationAlg]]] with |unsecuredDocument|,
-        and |cypherSuiteName|,
-        |canonScheme|, and |hashName| |proofOptions| passed as parameters.
+        [[[#TransformationAlg]]] with |unsecuredDocument|, |proofOptions|,
+        |cryptosuiteName|, |canonScheme|, and |hashName| passed as parameters.
                 </li>
                 <li>
         Let |proofConfig| be the result of running the algorithm in
-        Section [[[#ProofConfigurationAlg]]] with |options|, |cypherSuiteName|,
-        |canonScheme|, and |hashName| passed as parameters.
+        Section [[[#ProofConfigurationAlg]]] with |proofOptions|,
+        |unsecuredDocument|, |cryptosuiteName|, |canonScheme|, and |hashName|
+        passed as parameters.
                 </li>
                 <li>
         Let |hashData| be the result of running the algorithm in Section
@@ -2735,6 +2755,14 @@ Let |proof| be a clone of the proof options, |options|.
                 </dl>
                 </li>
                 </ol>
+
+                <p class="note">
+        A cryptosuite, such as one that uses the `jcs` canonicalization
+        scheme, can set |injectContext| and |hoistContext| to `true`. The proof
+        then carries the document's `@context` as it was when the proof was
+        created. A verifier checks that the secured document's `@context`
+        starts with those values, and verifies the document using them.
+                </p>
 
         </section>
 
@@ -2831,8 +2859,9 @@ Let |proof| be a clone of the proof options, |options|.
 
                 <p>
         The required inputs to this algorithm are <em>proof options</em>
-        (|options|), a <em>cryptosuite identifier</em> (|cryptosuite|), the
-        <em>canonicalization scheme </em> (|canonScheme|) and <em>hash name</em>
+        (|options|), an <a>unsecured data document</a> (|unsecuredDocument|),
+        a <em>cryptosuite identifier</em> (|cryptosuite|), the
+        <em>canonicalization scheme</em> (|canonScheme|), and <em>hash name</em>
         (|hashName|). The
         <em>proof options</em> MUST contain a type identifier
         for the
