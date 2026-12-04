@@ -3196,6 +3196,8 @@ document</em> value, represented as an object, is produced as output.
 Let the |proofData| object be the result returned from the approach-specific
 <em>ParseBase</em> sub-algorithm. For example, for the SIC approach use
 [[[#ParseBase-SIC]]], and for the SHoC approach use [[[#ParseBase-SHoC]]].
+In all cases, pass |proofValue| set to |proof|.|proofValue| as a parameter;
+for the SHoC approach, also pass |cryptosuite| set to |proof|.|cryptosuite|.
 At a minimum, the |proofData| object will contain the fields |hmacKey| and
 |mandatoryPointers|.
             </li>
@@ -3896,9 +3898,12 @@ explicit salts carried in the derived proof and perform no derivation.
 
           <p>
 The required inputs to this algorithm are a salt seed
-(|saltSeed|), a byte string of 16–32 bytes, and |count|, a non-negative
-integer. An array of |count| byte strings is produced as output, each of length
-equal to half the hash output length (16 bytes for SHA-256).
+(|saltSeed|), a byte string whose length is from half of the hash output length
+to the full hash output length; |count|, a non-negative integer; and a
+cryptosuite identifier (|cryptosuite|). An array of |count| byte strings is
+produced as output, each of length equal to half the hash output length (16
+bytes for SHA-256, 24 bytes for SHA-384), where the hash is the hash function
+specified by |cryptosuite|.
           </p>
 
           <ol class="algorithm">
@@ -3926,7 +3931,8 @@ of `HMAC-SHA-256(saltSeed, uint64be(i))`.
                 </li>
                 <li>
 Set |salt| to the first L bytes of |mac|, where L is half the hash output
-length (16 bytes for SHA-256), and append |salt| to |salts|.
+length (16 bytes for SHA-256, 24 bytes for SHA-384), and append |salt| to
+|salts|.
                 </li>
               </ol>
             </li>
@@ -3940,7 +3946,8 @@ This construction is a stateless, per-index pseudorandom function (modeled on
 the [[NIST-SP-800-108]] HMAC KDF counter mode; the reference is informative).
 The fixed-width `uint64be(i)` makes the input encoding unambiguous and
 convenient for test vectors. The salt length is half the hash output (16 bytes
-for SHA-256). Because the seed is a per-proof, single-use key, no
+for SHA-256, 24 bytes for SHA-384). Because the seed is a per-proof,
+single-use key, no
 domain-separation label is needed. `salts[i]` depends only on
 (|saltSeed|, |i|). Salts are PRF outputs (randomized input), not signatures.
           </p>
@@ -4092,7 +4099,9 @@ represented as an object is produced as output.
           <ol class="algorithm">
             <li>
 Generate a fresh |saltSeed| using a cryptographically secure random number
-generator. The seed MUST be 16–32 bytes (32 RECOMMENDED) and MUST NOT be
+generator. The length of the seed MUST be from half of the hash output length
+to the full hash output length (16–32 bytes for SHA-256, 24–48 bytes for
+SHA-384), and the full hash output length is RECOMMENDED. The seed MUST NOT be
 derived from the signing key, a DID, or the document content. The seed is a
 per-proof, single-use secret.
             </li>
@@ -4105,8 +4114,8 @@ In that case |leafHashes| is empty and step 5 produces |merkleRoot| equal to
             </li>
             <li>
 Set |salts| to the result of running the algorithm in [[[#DeriveSaltsSD]]],
-passing |saltSeed| and |treeSize| as parameters — an array of |treeSize| salt
-values.
+passing |saltSeed|, |treeSize|, and |cryptosuite| as parameters — an array of
+|treeSize| salt values.
             </li>
             <li>
 Initialize |leafHashes| as an empty array. For each position |j| (zero-based,
@@ -4373,8 +4382,9 @@ currently tentative.
           <p>
 The following algorithm parses the components of a SHoC approach selective
 disclosure base proof value. The required inputs are a proof value
-(|proofValue|). A single object <em>proof data</em>, containing
-six elements, using the names `signature`, `hmacKey`, `saltSeed`,
+(|proofValue|) and a cryptosuite identifier (|cryptosuite|). A single object
+<em>proof data</em>, containing six elements, using the names `signature`,
+`hmacKey`, `saltSeed`,
 `treeSize`, `merkleRoot`, and `mandatoryPointers`, is produced  as output.
           </p>
 
@@ -4401,11 +4411,13 @@ bytes that follow the three-byte SHoC approach base proof header. Confirm that
 the result is an array of six elements.
             </li>
             <li>
-Validate the parsed values: |saltSeed| MUST be a byte string of 16–32 bytes;
-|treeSize| MUST be an integer greater than or equal to 0; |merkleRoot| MUST be
-a byte string whose length equals the hash output length; |hmacKey| MUST be a
-byte string whose length equals the hash output length; |mandatoryPointers|
-MUST be an array of strings. If any check fails, an error MUST be raised and
+Validate the parsed values, where the hash is the hash function specified by
+|cryptosuite|: |saltSeed| MUST be a byte string whose length is from half of
+the hash output length to the full hash output length; |treeSize| MUST be an
+integer greater than or equal to 0; |merkleRoot| MUST be a byte string whose
+length equals the hash output length; |hmacKey| MUST be a byte string whose
+length equals the hash output length; |mandatoryPointers| MUST be an array of
+strings. If any check fails, an error MUST be raised and
 SHOULD convey an error type of
 <a data-cite="VC-DATA-INTEGRITY#PROOF_VERIFICATION_ERROR">PROOF_VERIFICATION_ERROR</a>.
             </li>
@@ -4443,7 +4455,7 @@ the disclosed statements in |nonMandatory|.
             </li>
             <li>
 Set |salts| to the result of running the algorithm in [[[#DeriveSaltsSD]]],
-passing |proofData|.|saltSeed| and |treeSize| as parameters.
+passing |proofData|.|saltSeed|, |treeSize|, and |cryptosuite| as parameters.
             </li>
             <li>
 Recompute all leaf hashes: for each position |j| in `[0, treeSize)`, compute
@@ -4535,13 +4547,14 @@ and SHOULD convey an error type of
 Initialize |components| to an array that is the result of CBOR-decoding the bytes
 that follow the three-byte SHoC approach derived proof header. If the
 result is not an array of the following seven elements —
-a byte array of length corresponding to the signature size;
+a byte array of length corresponding to the signature size of the signature
+algorithm specified by |cryptosuite|;
 a non-negative integer (|treeSize|);
 an array of integers (|leafIndexes|);
-an array of byte arrays, each of length appropriate to the <em>salt size</em>
-(|filteredSalts|);
-an array of byte strings, each of length corresponding to the hash size
-(|subtreeProof|);
+an array of byte arrays, each of length equal to half the output length of the
+hash function specified by |cryptosuite| (|filteredSalts|);
+an array of byte strings, each of length equal to the output length of the
+hash function specified by |cryptosuite| (|subtreeProof|);
 a map of integers to integers (|compressedLabelMap|);
 and an array of integers (|mandatoryIndexes|) — an error MUST be raised
 and SHOULD convey an error type of
