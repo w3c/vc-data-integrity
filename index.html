@@ -3005,6 +3005,22 @@ Let |proof| be a clone of the proof options, |options|.
 
 <section id="SDAlgorithms">
         <h3>Selective Disclosure Algorithms</h3>
+        <p>
+Each selective disclosure cryptosuite specifies the hash function to use with
+a given proof, which can depend on the verification method's key. For example,
+`ecdsa-sd-2023` uses SHA-256 with P-256 keys and SHA-384 with P-384 keys
+[[VC-DI-ECDSA]]. In the algorithms in this section and its sub-algorithms, the
+<dfn>cryptosuite-specified hash function</dfn> is that hash function. It MUST
+be used for every hash, HMAC, salt derivation, and Merkle tree computation. The
+RDF Dataset Canonicalization Algorithm
+[[RDF-CANON]], wherever these algorithms apply it, including within
+[[[#canonicalizeandgroup]]] and [[[#labelreplacementcanonicalizenquads]]],
+MUST have its hash algorithm parameter set to the
+[=cryptosuite-specified hash function=], as the non-selective disclosure
+algorithms do. The canonical blank node identifiers depend on this hash, so the
+issuer, holder, and verifier need to use the same one for the label maps to
+agree.
+        </p>
         <section class="informative">
           <h3>Introduction</h3>
           <p>
@@ -3315,11 +3331,10 @@ strings, it MUST use UTF-8 encoding.
           <ol class="algorithm">
             <li>
 Initialize |hmac| to an HMAC API using a locally generated and exportable HMAC
-key. The HMAC uses the same hash algorithm used in the signature algorithm,
-which is detected via the |verificationMethod| provided to the
-function, i.e., SHA-256 for a P-256 curve. Per the recommendations of
-[[RFC2104]], the HMAC key MUST be the same length as the digest size; for SHA-256,
-this is 256 bits or 32 bytes.
+key. The HMAC uses the [=cryptosuite-specified hash function=], for example,
+SHA-256 for `ecdsa-sd-2023` with a P-256 key. Per the recommendations of
+[[RFC2104]], the HMAC key MUST be the same length as the digest size; for
+SHA-256, this is 256 bits or 32 bytes.
             </li>
             <li>
 If |cryptosuite| is set to `ecdsa-sd-2023` then
@@ -3379,15 +3394,17 @@ as an object is produced as output.
             <li>
 Initialize |proofHash| to the result of calling the RDF Dataset Canonicalization
 algorithm [[RDF-CANON]] on |canonicalProofConfig| and then cryptographically
-hashing the result using the same hash that is used by the signature algorithm,
-i.e., SHA-256 for a P-256 curve. Note: This step can be performed in parallel;
+hashing the result using the [=cryptosuite-specified hash function=], for
+example, SHA-256 for `ecdsa-sd-2023` with a P-256 key. Note: This step can be
+performed in parallel;
 it only needs to be completed before this algorithm terminates as the result is
 part of the return value.
             </li>
             <li>
 Initialize |mandatoryHash| to the result of calling the the algorithm in Section
 [[[#hashmandatorynquads]]], passing
-|transformedDocument|.|mandatory|.
+|transformedDocument|.|mandatory| as |mandatory| and the
+[=cryptosuite-specified hash function=] as |hasher|.
             </li>
             <li>
 Initialize |hashData| as a deep copy of |transformedDocument| and
@@ -3416,8 +3433,9 @@ produced as output, which contains the "revealDocument", "mandatoryIndexes",
 
           <ol class="algorithm">
             <li>
-Initialize |hmac| to an HMAC API using |proofData|.|hmacKey|. The HMAC uses the same hash
-algorithm used in the signature algorithm, i.e., SHA-256 for a P-256 curve.
+Initialize |hmac| to an HMAC API using |proofData|.|hmacKey|. The HMAC uses
+the [=cryptosuite-specified hash function=], for example, SHA-256 for
+`ecdsa-sd-2023` with a P-256 key.
             </li>
             <li>
 If |cryptosuite| is set to `ecdsa-sd-2023` then
@@ -3491,7 +3509,8 @@ Initialize |revealDocument| to the result of the calling the algorithm in Sectio
 [[[#selectjsonld]]], passing |document|, and |combinedPointers| as |pointers|.
             </li>
             <li>
-Run the RDF Dataset Canonicalization Algorithm [[RDF-CANON]] on
+Run the RDF Dataset Canonicalization Algorithm [[RDF-CANON]], with its hash
+algorithm set to the [=cryptosuite-specified hash function=], on
 the joined |combinedGroup.deskolemizedNQuads|, passing any custom
 options, and get the canonical bnode identifier map, |canonicalIdMap|.
 Note: This map includes the canonical blank node identifiers that a verifier
@@ -3538,8 +3557,9 @@ fields: "proofHash", "mandatoryHash", and "nonMandatory".
             <li>
 Let  |proofHash| be the result of cryptographically hashing the
 |canonicalProofConfig| value returned by the algorithm of section
-[[[#ProofConfigurationAlg]]]. Using the same hash that is used by the signature
-algorithm, i.e., SHA-256 for a P-256 curve.
+[[[#ProofConfigurationAlg]]], using the
+[=cryptosuite-specified hash function=], for example, SHA-256 for
+`ecdsa-sd-2023` with a P-256 key.
             </li>
             <li>
 Initialize |labelMapFactoryFunction| to the result of calling the algorithm of
@@ -3573,7 +3593,8 @@ Otherwise, add |nq| to |nonMandatory|.
             </li>
             <li>
 Initialize |mandatoryHash| to the result of calling the function
-[[[#hashmandatorynquads]]], passing |mandatory|.
+[[[#hashmandatorynquads]]], passing |mandatory| and the
+[=cryptosuite-specified hash function=] as |hasher|.
             </li>
             <li>
 Return an object with properties matching |proofHash|, |nonMandatory|, and
@@ -3919,7 +3940,7 @@ encoding of |i|.
                 </li>
                 <li>
 Compute |mac| to be the result of computing `HMAC-Hash(saltSeed, input)`, where
-`Hash` is the cryptosuite-specified hash function (e.g., SHA-256) and
+`Hash` is the [=cryptosuite-specified hash function=] (e.g., SHA-256) and
 |saltSeed| is used as the HMAC key, per [[RFC2104]]. This construction follows
 the shape of the [[NIST-SP-800-108]] counter-mode KDF, with the counter placed
 before the Label/Context, an empty Label/Context, and the optional L parameter
@@ -3971,7 +3992,7 @@ The Merkle Tree Hash (MTH) construction is adapted from [[RFC9162]] Section
 2.1.1. Unlike the RFC text, this specification's MTH operates directly on the
 <em>leaf-hash array</em> (the output of [[[#MerkleizeSD]]], step 4), in order to
 avoid applying the leaf prefix twice. The hash function used is the
-cryptosuite-specified function.
+[=cryptosuite-specified hash function=].
           </p>
 
           <p>
@@ -4122,7 +4143,7 @@ Initialize |leafHashes| as an empty array. For each position |j| (zero-based,
 in |nonMandatory| order), compute |leafHash| to be the hash of the
 concatenation of `0x00`, |salts|[j], and the UTF-8 representation of
 |nonMandatory|[j], in that order,
-using the cryptosuite-specified hash function, and append |leafHash| to
+using the [=cryptosuite-specified hash function=], and append |leafHash| to
 |leafHashes|. The concatenation order MUST be as stated in this step.
             </li>
             <li>
@@ -4461,7 +4482,8 @@ passing |proofData|.|saltSeed|, |treeSize|, and |cryptosuite| as parameters.
 Recompute all leaf hashes: for each position |j| in `[0, treeSize)`, compute
 the hash of the concatenation of `0x00`, |salts|[j], and the UTF-8
 representation of |nonMandatory|[j], in
-that order, using the cryptosuite-specified hash function. Collect the results
+that order, using the [=cryptosuite-specified hash function=]. Collect the
+results
 into |leafHashes|.
             </li>
             <li>
@@ -4714,7 +4736,8 @@ IDs to the new blank node IDs, <em>labelMap</em>, is produced as output.
 
           <ol class="algorithm">
             <li>
-Run the RDF Dataset Canonicalization Algorithm [[RDF-CANON]] on
+Run the RDF Dataset Canonicalization Algorithm [[RDF-CANON]], with its hash
+algorithm set to the [=cryptosuite-specified hash function=], on
 the joined |nquads|, passing any custom options, and as output,
 get the canonicalized dataset, which includes a canonical bnode identifier
 map, |canonicalIdMap|.
