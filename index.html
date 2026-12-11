@@ -3147,15 +3147,17 @@ We summarize the properties of these approaches in
               </tr>
               <tr>
                 <td>Signed Hash of Claims (SHoC)</td>
-                <td>salt seed, HMAC key, number of non-mandatory claims, Merkle
-                  root over the salted claim hashes, mandatory statement
-                  pointers, plus signature over the Merkle root.</td>
-                <td>salt seed size + HMAC key size + leaf count size + hash size + signature size</td>
+                <td>salt seed, HMAC key, number of Merkle tree leaves (the
+                  non-mandatory claims, optionally padded with dummy leaves),
+                  padded blank node label count, Merkle root over the salted
+                  claim hashes, mandatory statement pointers, plus signature
+                  over the Merkle root.</td>
+                <td>salt seed size + HMAC key size + leaf count size + label count size + hash size + signature size</td>
                 <td>the base proof's signature, the tree size, salts for the
                   revealed claims, the subtree proof (hashes of the maximal
                   fully-unrevealed subtrees), and the positions of the revealed
                   claims.</td>
-                <td>N<sub>revealed claims</sub> &times; (salt size) + at most (N<sub>claims</sub> - N<sub>revealed claims</sub>) &times; (hash size) + signature size</td>
+                <td>N<sub>revealed claims</sub> &times; (salt size) + at most (N<sub>leaves</sub> - N<sub>revealed claims</sub>) &times; (hash size) + signature size</td>
               </tr>
               <tr>
                 <td>Multi Claim Signature, BBS</td>
@@ -3181,7 +3183,10 @@ The following algorithm specifies how to create a [=data integrity proof=] given
 an <a>unsecured data document</a>. Required inputs are an
 <a>unsecured data document</a> ([=map=] |unsecuredDocument|), and a set of proof
 options ([=map=] |options|). A [=data integrity proof=] ([=map=]), or an error,
-is produced as output.
+is produced as output. For the SHoC approach, the issuer also supplies two
+padding parameters, the number of Merkle tree leaves (|treeSize|) and the number
+of blank node labels (|totalLabels|), which are described in
+[[[#ShuffleSD]]]. They are not proof options and do not appear in |proof|.
           </p>
 
           <ol class="algorithm">
@@ -3196,7 +3201,8 @@ Section [[[#ProofConfigurationAlg]]] with
             <li>
 Let |transformedData| be the result of running the algorithm in
 [[[#TransformSD]]] with |unsecuredDocument|,
-|proofConfig|, and |options| passed as parameters.
+|proofConfig|, and |options| passed as parameters, and, for the SHoC approach,
+|totalLabels|.
             </li>
             <li>
 Let |hashData| be the result of running the algorithm in
@@ -3205,7 +3211,8 @@ passed as a parameters.
             </li>
             <li>
 In a SHoC approach, add to |hashData| the |salted hash| data that results
-from running the algorithm in [[[#MerkleizeSD]]].
+from running the algorithm in [[[#MerkleizeSD]]], passing |transformedData|,
+|treeSize|, and |options|.|cryptosuite|.
             </li>
             <li>
 Let |proofBytes| be the result of running the approach-specific
@@ -3352,7 +3359,9 @@ transformation options MUST contain a type identifier for the <a data-cite=
 cryptosuite identifier (|cryptosuite|), and a verification method
 (|verificationMethod|). The transformation options MUST contain an array of
 mandatory JSON pointers (|mandatoryPointers|) and MAY contain additional
-options, such as a JSON-LD document loader. A <em>transformed data
+options, such as a JSON-LD document loader. For the SHoC approach, a padded
+blank node label count (|totalLabels|) is also required; see
+[[[#ShuffleSD]]]. A <em>transformed data
 document</em> is produced as output. Whenever this algorithm encodes
 strings, it MUST use UTF-8 encoding.
           </p>
@@ -3370,7 +3379,8 @@ If |cryptosuite| is set to `ecdsa-sd-2023` then
 initialize |labelMapFactoryFunction| to the result of calling the algorithm of
 Section [[[#createhmacidlabelmapfunction]]], passing |hmac|; otherwise
 initialize |labelMapFactoryFunction| to the result of calling the algorithm of
-Section [[[#createshuffledidlabelmapfunction]]], passing |hmac|;
+Section [[[#createshuffledidlabelmapfunction]]], passing |hmac| and, for the
+SHoC approach, |totalLabels|;
             </li>
             <li>
 Initialize |groupDefinitions| to a map with an entry with a key of the string
@@ -3397,7 +3407,8 @@ Initialize |hmacKey| to the result of exporting the HMAC key from |hmac|.
             <li>
 Return an object with `mandatoryPointers` set to |mandatoryPointers|,
 `mandatory` set to |mandatory|, `nonMandatory` set to |nonMandatory|,
-and `hmacKey` set to |hmacKey|.
+`hmacKey` set to |hmacKey|, and, for the SHoC approach, `totalLabels` set to
+|totalLabels|.
             </li>
           </ol>
 
@@ -3471,7 +3482,8 @@ If |cryptosuite| is set to `ecdsa-sd-2023` then
 initialize |labelMapFactoryFunction| to the result of calling the algorithm of
 Section [[[#createhmacidlabelmapfunction]]], passing |hmac|; otherwise
 initialize |labelMapFactoryFunction| to the result of calling the algorithm of
-Section [[[#createshuffledidlabelmapfunction]]], passing |hmac|.
+Section [[[#createshuffledidlabelmapfunction]]], passing |hmac| and, for the
+SHoC approach, |proofData|.|totalLabels|.
             </li>
             <li>
 Initialize |combinedPointers| to the concatenation of |mandatoryPointers|
@@ -4013,6 +4025,95 @@ already required by Data Integrity).
           </p>
 
         </section>
+        <section id="ShuffleSD">
+          <h4>ShuffleSD</h4>
+
+          <p>
+The following algorithm pads the non-mandatory statements with dummy leaves up
+to the tree size chosen by the issuer, and puts all the leaves in a
+pseudorandom order keyed by the HMAC key. It is used by the issuer in
+[[[#MerkleizeSD]]] and by the holder in [[[#SerializeDerived-SHoC]]]; the holder
+recomputes the same order from the HMAC key and the document. Verifiers never
+call this algorithm: they learn the leaf position of each disclosed statement
+from the |leafIndexes| in the derived proof.
+          </p>
+
+          <p>
+The required inputs to this algorithm are an HMAC key (|hmacKey|), an array of
+non-mandatory N-Quad strings (|nonMandatory|), a tree size (|treeSize|), and a
+cryptosuite identifier (|cryptosuite|). An array of |treeSize| leaves
+(|leaves|) is produced as output. Each leaf is either an N-Quad string from
+|nonMandatory| or a <em>dummy leaf</em>, and each N-Quad string in
+|nonMandatory| appears exactly once.
+          </p>
+
+          <ol class="algorithm">
+            <li>
+If |treeSize| is less than the length of |nonMandatory|, an error MUST be
+raised.
+            </li>
+            <li>
+Initialize |hmac| to an HMAC API using |hmacKey| and the
+[=cryptosuite-specified hash function=].
+            </li>
+            <li>
+Initialize |entries| to an empty array. For each N-Quad string |nquad| in
+|nonMandatory|, append to |entries| a pair consisting of a sort key, the result
+of applying |hmac| to the concatenation of the UTF-8 representation of the tag
+`statement`, the byte `0x00`, and the UTF-8 representation of |nquad|, and
+|nquad| itself.
+            </li>
+            <li>
+For each index |j| from 0 to |treeSize| minus the length of |nonMandatory|
+minus one, inclusive, append to |entries| a pair consisting of a sort key, the
+result of applying |hmac| to the concatenation of the UTF-8 representation of
+the tag `dummy`, the byte `0x00`, and `uint64be(j)`, the 8-byte big-endian unsigned
+integer encoding of |j|, and a dummy leaf.
+            </li>
+            <li>
+Sort |entries| by sort key, comparing sort keys as byte strings in ascending
+lexicographic order.
+            </li>
+            <li>
+Return |leaves|, the array of the second elements of |entries|, in order.
+            </li>
+          </ol>
+
+          <p>
+Wherever a leaf hash is computed for a dummy leaf, the dummy leaf is
+represented by the empty byte string, so its leaf hash is the hash of the
+concatenation of `0x00` and the salt for its position. No non-mandatory
+statement is empty, and a verifier only computes leaf hashes for statements in
+the presented document, so a dummy leaf can never be disclosed.
+          </p>
+
+          <p class="note">
+Without this algorithm, the leaves would be the non-mandatory statements in
+canonical order, and |treeSize| would equal their number. A derived proof
+would then reveal the number of non-mandatory statements, and the leaf
+positions of the disclosed statements would reveal how many undisclosed
+statements sort before and between them. Padding to a |treeSize| fixed for a
+credential type hides the count. The keyed order makes the disclosed positions
+independent of the undisclosed content. Padding the blank node label ranks with
+|totalLabels| (see [[[#createshuffledidlabelmapfunction]]]) hides the number of
+blank nodes. Issuers SHOULD choose |treeSize| and |totalLabels| per credential
+type or ecosystem profile, not per credential, because values derived from a
+credential's own size reveal that size. Setting both to the actual counts gives
+a shuffle without padding. The cost is a larger subtree proof, because the
+disclosed leaves are scattered across the tree, and a larger |treeSize|, which
+the policy bound in [[[#ParseDerived-SHoC]]] has to allow for. Every HMAC
+input in this algorithm starts with an ASCII tag and a `0x00` byte, so none
+collides with another or with the inputs of the blank node label map, which
+are canonical blank node identifiers.
+          </p>
+          <p class="ednote">
+This keyed padding shuffle is a proposal that comes from the analysis of
+information leakage in
+<a href="https://github.com/w3c/vc-data-integrity/issues/386">issue #386</a>.
+The tags and the construction of dummy leaves are tentative.
+          </p>
+
+        </section>
         <section id="MTH">
           <h4>Merkle Tree Hash (MTH)</h4>
 
@@ -4142,7 +4243,8 @@ hash data. It is called by the SHoC branch of
 
           <p>
 The required inputs to this algorithm are a <em>transformed data document</em>
-(|transformedDocument|) and |cryptosuite|. A <em>salted hash data</em> value
+(|transformedDocument|), the number of Merkle tree leaves chosen by the issuer
+(|treeSize|), and |cryptosuite|. A <em>salted hash data</em> value
 represented as an object is produced as output.
           </p>
 
@@ -4156,8 +4258,11 @@ derived from the signing key, a DID, or the document content. The seed is a
 per-proof, single-use secret.
             </li>
             <li>
-Set |treeSize| to the number of |nonMandatory| items in the
-|transformedDocument|. An empty tree (|treeSize| = 0) is permitted: this
+Set |leaves| to the result of running the algorithm in [[[#ShuffleSD]]],
+passing |transformedDocument|.|hmacKey|, |transformedDocument|.|nonMandatory|,
+|treeSize|, and |cryptosuite| as parameters. This raises an error if |treeSize|
+is less than the number of non-mandatory statements. An empty tree
+(|treeSize| = 0) is permitted when there are no non-mandatory statements: this
 preserves the ability to issue credentials whose statements are all mandatory.
 In that case |leafHashes| is empty and step 5 produces |merkleRoot| equal to
 `H()`.
@@ -4169,9 +4274,9 @@ passing |saltSeed|, |treeSize|, and |cryptosuite| as parameters — an array of
             </li>
             <li>
 Initialize |leafHashes| as an empty array. For each position |j| (zero-based,
-in |nonMandatory| order), compute |leafHash| to be the hash of the
+in |leaves| order), compute |leafHash| to be the hash of the
 concatenation of `0x00`, |salts|[j], and the UTF-8 representation of
-|nonMandatory|[j], in that order,
+|leaves|[j] (the empty byte string for a dummy leaf), in that order,
 using the [=cryptosuite-specified hash function=], and append |leafHash| to
 |leafHashes|. The concatenation order MUST be as stated in this step.
             </li>
@@ -4377,9 +4482,8 @@ represented as series of bytes is produced as output.
           <ol class="algorithm">
             <li>
 Initialize |proofHash|, |mandatoryPointers|, |mandatoryHash|, |saltSeed|,
-|treeSize|, |merkleRoot|,
-and |hmacKey| to the values associated with their property names in
-|hashData|.
+|treeSize|, |merkleRoot|, |hmacKey|, and |totalLabels| to the values associated
+with their property names in |hashData|.
             </li>
             <li>
 Initialize |toSign| to the concatenation of |proofHash|, |mandatoryHash|,
@@ -4403,11 +4507,14 @@ Initialize a byte array, |proofValue|, that starts with the SHoC approach
 base proof header bytes 0xd9, 0x5d, and 0x12.
             </li>
             <li>
-Initialize |components| to an array with six elements containing the values of:
-|signature|, |hmacKey|, |saltSeed|, |treeSize|, |merkleRoot|, and
-|mandatoryPointers|. Note that the salts are not included — the holder
-recomputes all salts and all leaf hashes locally from |saltSeed| via
-[[[#DeriveSaltsSD]]]; |treeSize| and |merkleRoot| are carried instead.
+Initialize |components| to an array with seven elements containing the values
+of: |signature|, |hmacKey|, |saltSeed|, |treeSize|, |merkleRoot|,
+|mandatoryPointers|, and |totalLabels|. Note that the salts are not included —
+the holder recomputes all salts and all leaf hashes locally from |saltSeed| via
+[[[#DeriveSaltsSD]]] and [[[#ShuffleSD]]]; |treeSize| and |merkleRoot| are
+carried instead. |totalLabels| is carried so that the holder can recompute the
+blank node labels. It is not signed: a wrong value only causes the holder's
+derived proof to fail verification.
             </li>
             <li>
 CBOR-encode |components| per [[RFC8949]] where CBOR tagging MUST NOT be used on
@@ -4433,9 +4540,9 @@ currently tentative.
 The following algorithm parses the components of a SHoC approach selective
 disclosure base proof value. The required inputs are a proof value
 (|proofValue|) and a cryptosuite identifier (|cryptosuite|). A single object
-<em>proof data</em>, containing six elements, using the names `signature`,
-`hmacKey`, `saltSeed`,
-`treeSize`, `merkleRoot`, and `mandatoryPointers`, is produced  as output.
+<em>proof data</em>, containing seven elements, using the names `signature`,
+`hmacKey`, `saltSeed`, `treeSize`, `merkleRoot`, `mandatoryPointers`, and
+`totalLabels`, is produced as output.
           </p>
 
           <ol class="algorithm">
@@ -4458,7 +4565,7 @@ convey an error type of
             <li>
 Initialize |components| to an array that is the result of CBOR-decoding the
 bytes that follow the three-byte SHoC approach base proof header. Confirm that
-the result is an array of six elements.
+the result is an array of seven elements.
             </li>
             <li>
 Validate the parsed values, where the hash is the hash function specified by
@@ -4467,14 +4574,15 @@ the hash output length to the full hash output length; |treeSize| MUST be an
 integer greater than or equal to 0; |merkleRoot| MUST be a byte string whose
 length equals the hash output length; |hmacKey| MUST be a byte string whose
 length equals the hash output length; |mandatoryPointers| MUST be an array of
-strings. If any check fails, an error MUST be raised and
+strings; |totalLabels| MUST be an integer greater than or equal to 0. If any
+check fails, an error MUST be raised and
 SHOULD convey an error type of
 <a data-cite="VC-DATA-INTEGRITY#PROOF_VERIFICATION_ERROR">PROOF_VERIFICATION_ERROR</a>.
             </li>
             <li>
-Return an object with properties set to the six elements, using the names
-`signature`, `hmacKey`, `saltSeed`, `treeSize`, `merkleRoot`, and
-`mandatoryPointers`, respectively.
+Return an object with properties set to the seven elements, using the names
+`signature`, `hmacKey`, `saltSeed`, `treeSize`, `merkleRoot`,
+`mandatoryPointers`, and `totalLabels`, respectively.
             </li>
           </ol>
         </section>
@@ -4487,7 +4595,7 @@ The following algorithm serializes a SHoC approach derived proof value. It is
 called by the approach-specific <em>SerializeDerived</em> step of the
 <a href="#add-derived-proof">Add Derived Proof</a> algorithm, passing
 |proofData|, |disclosureData|, and a cryptosuite identifier (|cryptosuite|) as
-parameters. |signature| and |treeSize| come
+parameters. |signature|, |treeSize|, and |hmacKey| come
 from |proofData|; |labelMap| is |disclosureData|'s |verifierLabelMap|;
 |mandatoryIndexes| is |disclosureData|'s |mandatoryIndexes|; |nonMandatory| is
 |disclosureData|'s full |nonMandatory| array. A single <em>derived proof</em>
@@ -4500,8 +4608,20 @@ Initialize |compressedLabelMap| to the result of calling the algorithm in
 [[[#compresslabelmap]]], passing |labelMap| and |cryptosuite| as the parameters.
             </li>
             <li>
-Set |leafIndexes| to |disclosureData|'s |selectiveIndexes| — the positions of
-the disclosed statements in |nonMandatory|.
+Set |leaves| to the result of running the algorithm in [[[#ShuffleSD]]],
+passing |hmacKey|, |nonMandatory|, |treeSize|, and |cryptosuite| as parameters.
+            </li>
+            <li>
+Initialize |disclosed| to the statements of |nonMandatory| at the positions in
+|disclosureData|'s |selectiveIndexes|, sorted in the order in which
+[[[#labelreplacementcanonicalizenquads]]] orders N-Quads. This is the order in
+which the verifier obtains the disclosed non-mandatory statements.
+            </li>
+            <li>
+Set |leafIndexes| to an array of the same length as |disclosed| where
+|leafIndexes|[i] is the position of |disclosed|[i] in |leaves|. Note:
+|leafIndexes| lists the leaf positions in the verifier's statement order,
+which in general is not ascending.
             </li>
             <li>
 Set |salts| to the result of running the algorithm in [[[#DeriveSaltsSD]]],
@@ -4510,20 +4630,19 @@ passing |proofData|.|saltSeed|, |treeSize|, and |cryptosuite| as parameters.
             <li>
 Recompute all leaf hashes: for each position |j| in `[0, treeSize)`, compute
 the hash of the concatenation of `0x00`, |salts|[j], and the UTF-8
-representation of |nonMandatory|[j], in
+representation of |leaves|[j] (the empty byte string for a dummy leaf), in
 that order, using the [=cryptosuite-specified hash function=]. Collect the
-results
-into |leafHashes|.
+results into |leafHashes|.
             </li>
             <li>
 Set |subtreeProof| to the result of running the algorithm in
-[[[#CreateSubtreeProof]]], passing |treeSize|, |leafIndexes|, and |leafHashes|
-as parameters.
+[[[#CreateSubtreeProof]]], passing |treeSize|, the elements of |leafIndexes|
+sorted in ascending order, and |leafHashes| as parameters.
             </li>
             <li>
 Set |filteredSalts| to the array obtained by selecting the salt values from the
-|salts| array corresponding to the values in the |leafIndexes| array in
-increasing index order: for each |i|, `filteredSalts[i] = salts[leafIndexes[i]]`.
+|salts| array corresponding to the values in the |leafIndexes| array, in the
+order of |leafIndexes|: for each |i|, `filteredSalts[i] = salts[leafIndexes[i]]`.
             </li>
             <li>
 Initialize a byte array, |proofValue|, that starts with the SHoC approach
@@ -4618,9 +4737,9 @@ sixth element of |components| as |compressedLabelMap| and |cryptosuite|
 as parameters.
             </li>
             <li>
-Validate the parsed values: the elements of |leafIndexes| MUST be strictly
-ascending, without duplicates, and each MUST be within the range
-`[0, treeSize)`; the length of |filteredSalts| MUST equal the length of
+Validate the parsed values: the elements of |leafIndexes| MUST be distinct,
+and each MUST be within the range `[0, treeSize)`; they are listed in the
+verifier's statement order and are not required to be ascending; the length of |filteredSalts| MUST equal the length of
 |leafIndexes|; each element of |subtreeProof| MUST be a byte string whose
 length equals the hash output length. If any check fails, an error MUST be
 raised and SHOULD convey an error type of
@@ -4684,14 +4803,19 @@ compute |disclosedLeafHash| to be the hash of the concatenation of `0x00`,
 and collect the results, in
 order, into |disclosedLeafHashes|. The pairing MUST be positional: the
 statement at position |i| of the verifier's |nonMandatory| array is hashed with
-|salts|[i]. |leafIndexes|[i] is the statement's position in the full
-non-mandatory array at issuance and is used only as the tree leaf position by
-[[[#VerifySubtreeProof]]] — it MUST NOT be used to index this |nonMandatory|.
+|salts|[i], and its leaf position is |leafIndexes|[i]. |leafIndexes|[i] is
+used only as the tree leaf position by [[[#VerifySubtreeProof]]] — it MUST NOT
+be used to index this |nonMandatory|.
+            </li>
+            <li>
+Sort the pairs (|leafIndexes|[i], |disclosedLeafHashes|[i]) in ascending order
+of leaf position, and let |sortedLeafIndexes| and |sortedLeafHashes| be the
+leaf positions and leaf hashes in that order.
             </li>
             <li>
 Set |reconstructedRoot| to the result of running the algorithm in
-[[[#VerifySubtreeProof]]], passing |treeSize|, |leafIndexes|,
-|disclosedLeafHashes|, and |subtreeProof| as parameters. If the algorithm
+[[[#VerifySubtreeProof]]], passing |treeSize|, |sortedLeafIndexes|,
+|sortedLeafHashes|, and |subtreeProof| as parameters. If the algorithm
 returns an error, set |verified| to `false` and skip to the final step.
             </li>
             <li>
@@ -4724,18 +4848,20 @@ Return |verified|.
           </ol>
 
           <p class="note">
-The positional pairing in step 4 relies on an order-stability property: the
-relative canonical order of the disclosed non-mandatory statements in the
-presented document MUST match their relative order at issuance, so that the
-statement at verifier position |i| is the statement the issuer hashed at
-position |leafIndexes|[i]. This holds whenever the RDFC-1.0 canonical blank
-node identifiers of the remaining statements are unaffected by the removal of
-the undisclosed statements — the common case — and can fail for crafted
-documents whose blank node identifier assignment depends on the removed
+The positional pairing in step 4 relies on the holder having listed
+|leafIndexes| and |salts| in the order in which the verifier obtains the
+disclosed statements (see [[[#SerializeDerived-SHoC]]]). That requires the
+verifier's N-Quads, after label replacement with the received label map, to be
+the same strings that the holder sorted. This holds whenever the RDFC-1.0
+canonical blank node identifiers of the remaining statements are unaffected by
+the removal of the undisclosed statements — the common case — and can fail for
+crafted documents whose blank node identifier assignment depends on the removed
 statements (RDFC-1.0 subset instability). The failure mode is fail-closed: a
 misaligned pairing produces leaf hashes that cannot reconstruct the signed
 Merkle root, so verification fails — order instability is an interoperability
-risk, not a forgery vector.
+risk, not a forgery vector. Listing |leafIndexes| in the verifier's order costs
+no extra bytes, and the order is bound by the signature: pairing a statement
+with the wrong leaf position puts the wrong leaf hash at that position.
           </p>
 
         </section>
@@ -4870,7 +4996,8 @@ Return |labelMapFactoryFunction|.
           <p>
 The following algorithm creates a label map factory function that uses an
 HMAC to shuffle canonical blank node identifiers. The required input is an HMAC
-(previously initialized with a secret key), |HMAC|. A function,
+(previously initialized with a secret key), |HMAC|. The SHoC approach also
+passes a padded blank node label count, |totalLabels|. A function,
 <em>labelMapFactoryFunction</em>, is produced as output.
           </p>
 
@@ -4906,13 +5033,27 @@ from <em>entry</em> and <em>b64urlDigest</em> as the value.
 Derive the shuffled mapping from the `bnodeIdMap` as follows:
                   <ol class="algorithm">
                     <li>
-Set `hmacIds` to be the sorted array of values from the `bnodeIdMap`, and set
+Set `hmacIds` to be the array of values from the `bnodeIdMap`, and set
 `bnodeKeys` to be the ordered array of keys from the `bnodeIdMap`.
+                    </li>
+                    <li>
+If |totalLabels| was passed: if it is less than the number of entries in
+`bnodeIdMap`, an error MUST be raised; otherwise, for each index |j| from 0 to
+|totalLabels| minus the number of entries in `bnodeIdMap` minus one,
+inclusive, append to `hmacIds` the string "u" followed by the base64url-no-pad
+encoding of the HMAC digest of the concatenation of the UTF-8 representation
+of `dummy-bnode`, the byte `0x00`, and `uint64be(j)`.
+                    </li>
+                    <li>
+Sort `hmacIds`.
                     </li>
                     <li>
 For each key in `bnodeKeys`, replace the `bnodeIdMap` value for that key with the
 index position of the value in the `hmacIds` array prefixed by "b", i.e.,
-`bnodeIdMap.set(bkey, 'b' + hmacIds.indexOf(bnodeIdMap.get(bkey)))`.
+`bnodeIdMap.set(bkey, 'b' + hmacIds.indexOf(bnodeIdMap.get(bkey)))`. With
+|totalLabels|, the labels lie in `b0` to `b(totalLabels - 1)` and no longer
+reveal the number of blank nodes; without it, they are exactly `b0` to
+`b(n - 1)` for n blank nodes.
                     </li>
                   </ol>
                 </li>
