@@ -582,7 +582,7 @@ The imposition of mandatory disclosure constraints is optional.
        <p>
 The [=transformation=] and [=hashing=] steps are similar to the full disclosure case except that the [=mandatory claims|mandatory=] and [=non-mandatory claims|non-mandatory=] claims are
 transformed and hashed separately.
-The details of the these steps depend on the underlying cryptographic algorithm.
+The details of these steps depend on the underlying cryptographic algorithm.
       </p>
       <ul>
       <li>
@@ -951,7 +951,7 @@ MAY be specified. If specified, its value MUST be a string.
 The date and time the proof was created is OPTIONAL and, if included, MUST be
 specified as an [[XMLSCHEMA11-2]] `dateTimeStamp` string, either in Universal
 Coordinated Time (UTC), denoted by a Z at the end of the value, or with a time
-zone offset relative to UTC. A [=conforming processor=] MAY chose to consume
+zone offset relative to UTC. A [=conforming processor=] MAY choose to consume
 time values that were incorrectly serialized without an offset. Incorrectly
 serialized time values without an offset are to be interpreted as UTC.
           </dd>
@@ -962,7 +962,7 @@ The `expires` property is OPTIONAL and, if present, specifies when the proof
 expires. If present, it MUST be an [[XMLSCHEMA11-2]] `dateTimeStamp` string,
 either in Universal Coordinated Time (UTC), denoted by a Z at the end of the
 value, or with a time zone offset relative to UTC. A [=conforming processor=]
-MAY chose to consume time values that were incorrectly serialized without an
+MAY choose to consume time values that were incorrectly serialized without an
 offset. Incorrectly serialized time values without an offset are to be
 interpreted as UTC.
           </dd>
@@ -1293,7 +1293,7 @@ signing a [=verifiable credential=].
           </dd>
           <dt><dfn class="external lint-ignore">keyAgreement</dfn></dt>
           <dd>
-Indicates that a proof is used for for key agreement protocols, such as
+Indicates that a proof is used for key agreement protocols, such as
 Elliptic Curve Diffie Hellman key agreement used by popular encryption
 libraries.
           </dd>
@@ -3430,7 +3430,7 @@ it only needs to be completed before this algorithm terminates as the result is
 part of the return value.
             </li>
             <li>
-Initialize |mandatoryHash| to the result of calling the the algorithm in Section
+Initialize |mandatoryHash| to the result of calling the algorithm in Section
 [[[#hashmandatorynquads]]], passing
 |transformedDocument|.|mandatory| as |mandatory| and the
 [=cryptosuite-specified hash function=] as |hasher|.
