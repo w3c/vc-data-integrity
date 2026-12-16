@@ -2603,9 +2603,31 @@ structure for all non-selective disclosure cryptosuites. We give these
 algorithms in the following two sections along with the common functions
 that are used therein.
 May want to explain all the parameters here, i.e., canonicalization
-scheme, hash function, signature function, verification function, and
-proof encoding.
+scheme, hash function, signature function, and verification function. The
+proof encoding is defined in [[[#proof-encodings]]].
           </p>
+        </section>
+        <section id="proof-encodings">
+          <h4>Proof Encodings</h4>
+          <p>
+A cryptosuite sets the |proofEncoding| parameter used by [[[#create-proof]]]
+and [[[#verify-proof-0]]] to one of the following values, which determine how
+the proof bytes are encoded as the string value of `proofValue`:
+          </p>
+          <dl>
+            <dt>`base64url`</dt>
+            <dd>
+The base64url-no-pad <a data-cite="CID#multibase-0">Multibase</a> encoding of
+the proof bytes: the character `u` followed by the base64url encoding of the
+bytes, without padding, as described in the Multibase section of [[CID]].
+            </dd>
+            <dt>`base58`</dt>
+            <dd>
+The base58-btc <a data-cite="CID#multibase-0">Multibase</a> encoding of the
+proof bytes: the character `z` followed by the base58-btc encoding of the
+bytes, as described in the Multibase section of [[CID]].
+            </dd>
+          </dl>
         </section>
         <section>
           <h4>Create Proof</h4>
@@ -2652,12 +2674,11 @@ Let |proof| be a clone of the proof options, |options|.
         |sigFunc| passed as parameters.
                 </li>
                 <li>
-        Let |proof|.|proofValue| be a <a data-cite="CID#multibase-0">
-        base64-url-encoded Multibase encoding</a> of the |proofBytes| if
-        |proofEncoding| is  `base64` otherwise let |proof|.|proofValue|
-        be a <a data-cite="CID#multibase-0">
-        base58-btc-encoded Multibase value</a> of the |proofBytes| if
-        |proofEncoding| is `base58`.
+        If |proofEncoding| is `base64url`, let |proof|.|proofValue| be the
+        base64url-no-pad Multibase encoding of |proofBytes|. If
+        |proofEncoding| is `base58`, let |proof|.|proofValue| be the
+        base58-btc Multibase encoding of |proofBytes|. See
+        [[[#proof-encodings]]].
                 </li>
                 <li>
         Return |proof| as the [=data integrity proof=].
@@ -2703,12 +2724,12 @@ Let |proof| be a clone of the proof options, |options|.
         specifies otherwise.
                 </li>
                 <li>
-        Let |proofBytes| be the
-        <a data-cite="CID#multibase-0">Multibase decoded base64-url
-        value</a> in |securedDocument|.|proof|.|proofValue| if |proofEncoding| is
-        `base64` otherwise let |proofBytes| be the
-        <a data-cite="CID#multibase-0">Multibase decoded base58-btc
-        value</a>.
+        If |proofEncoding| is `base64url`, let |proofBytes| be the result of
+        base64url-no-pad Multibase decoding
+        |securedDocument|.|proof|.|proofValue|. If |proofEncoding| is
+        `base58`, let |proofBytes| be the result of base58-btc Multibase
+        decoding |securedDocument|.|proof|.|proofValue|. See
+        [[[#proof-encodings]]].
                 </li>
                 <li>
         If |hoistContext| is `true` and |proofOptions|.|@context| exists:
@@ -2860,7 +2881,7 @@ Let |proof| be a clone of the proof options, |options|.
                 <p>
         The required inputs to this algorithm are <em>proof options</em>
         (|options|), an <a>unsecured data document</a> (|unsecuredDocument|),
-        a <em>cryptosuite identifier</em> (|cryptosuite|), the
+        a <em>cryptosuite identifier</em> (|cryptosuiteName|), the
         <em>canonicalization scheme</em> (|canonScheme|), and <em>hash name</em>
         (|hashName|). The
         <em>proof options</em> MUST contain a type identifier
@@ -2877,7 +2898,7 @@ Let |proof| be a clone of the proof options, |options|.
                 </li>
                 <li>
         If |proofConfig|.|type| is not set to `DataIntegrityProof`,
-        |proofConfig|.|cryptosuite| is not set to the <em>cryptosuite</em>,
+        |proofConfig|.|cryptosuite| is not set to |cryptosuiteName|,
         or both, an `INVALID_PROOF_CONFIGURATION` error MUST be raised.
                 </li>
                 <li>
@@ -2917,7 +2938,7 @@ Let |proof| be a clone of the proof options, |options|.
         Required inputs to this algorithm are an
         <a data-cite="vc-data-integrity#dfn-unsecured-data-document">
         unsecured data document</a> (|unsecuredDocument|),
-        transformation options (|options|), a cryptosuite identifier (|cryptosuite|),
+        transformation options (|options|), a cryptosuite identifier (|cryptosuiteName|),
         the <em>canonicalization scheme </em> (|canonScheme|) and <em>hash name</em>
         (|hashName|). The
         transformation options MUST contain a type identifier for the
@@ -2931,7 +2952,7 @@ Let |proof| be a clone of the proof options, |options|.
                 <ol class="algorithm">
                 <li>
         If |options|.|type| is not set to the string `DataIntegrityProof`,
-        |options|.|cryptosuite| is not set to the <em>cryptosuite</em>
+        |options|.|cryptosuite| is not set to |cryptosuiteName|
         value, or both, then a `PROOF_TRANSFORMATION_ERROR` MUST be
         raised.
                 </li>
@@ -3086,7 +3107,7 @@ and to minimize data leakage of non-disclosed information from the derived
 proof. They all incur roughly similar overhead in the base and derived proofs
 for these purposes. Similarly, all approaches use the same encoding of the
 individual data items that go into a proof, CBOR, and the final encoding of
-raw octets into a string, `base64-url`. Hence, this information is not shown
+raw octets into a string, base64url-no-pad Multibase. Hence, this information is not shown
 in the summary [[[#SDApproachTable]]].
           </p>
           <p>
@@ -3214,8 +3235,8 @@ the SIC approach, and use [[[#SerializeBase-SHoC]]] for the SHoC approach. In
 all cases, pass |hashData| and |options| as parameters.
             </li>
             <li>
-Let |proof|.|proofValue| be a <a data-cite="CID#multibase-0"
->`base64-url-encoded` Multibase value</a> of the |proofBytes|.
+Let |proof|.|proofValue| be the base64url-no-pad
+<a data-cite="CID#multibase-0">Multibase</a> encoding of |proofBytes|.
             </li>
             <li>
 Return |proof| as the [=data integrity proof=].
